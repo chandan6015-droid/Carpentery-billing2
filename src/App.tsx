@@ -22,6 +22,8 @@ import {
   DEFAULT_RATE_PRESETS,
   createBlankBillDocument,
   createInitialBillDocument,
+  ensureMinimumRows,
+  isEmptyBillRow,
 } from './data/presets';
 import {
   computeBillSummary,
@@ -40,9 +42,9 @@ import { SavedBillsView } from './components/SavedBillsView';
 import { RateCatalogView } from './components/RateCatalogView';
 import { AdBanner } from './components/AdBanner';
 
-const STORAGE_ACTIVE_KEY = 'billcraft_active_doc_v1';
+const STORAGE_ACTIVE_KEY = 'billcraft_active_doc_v2';
 const STORAGE_SAVED_KEY = 'billcraft_saved_docs_v1';
-const STORAGE_PRESETS_KEY = 'billcraft_rate_presets_v1';
+const STORAGE_PRESETS_KEY = 'billcraft_rate_presets_v2';
 
 function loadFromStorage<T>(key: string, fallback: () => T): T {
   try {
@@ -55,25 +57,18 @@ function loadFromStorage<T>(key: string, fallback: () => T): T {
 }
 
 function normalizeLoadedBill(doc: BillDocument): BillDocument {
-  if (
-    doc.metadata &&
-    doc.metadata.clientName === 'Sharma Residence' &&
-    doc.metadata.billNumber === 'INV-2026-01' &&
-    doc.rows.length === 31
-  ) {
-    return createBlankBillDocument();
-  }
-  if (doc.metadata && doc.metadata.clientPhone === undefined) {
-    return {
-      ...doc,
-      metadata: {
-        ...doc.metadata,
-        clientPhone: '',
-        showHeaderBlock: true,
-      },
-    };
-  }
-  return doc;
+  return {
+    ...doc,
+    rows: ensureMinimumRows(doc.rows || []),
+    metadata: {
+      ...doc.metadata,
+      siteManagerName: doc.metadata?.siteManagerName ?? '',
+      siteManagerPhone: doc.metadata?.siteManagerPhone ?? '',
+      siteCarpenterName: doc.metadata?.siteCarpenterName ?? '',
+      clientPhone: doc.metadata?.clientPhone ?? '',
+      showHeaderBlock: doc.metadata?.showHeaderBlock ?? true,
+    },
+  };
 }
 
 export default function App() {
@@ -121,7 +116,11 @@ export default function App() {
 
   const handlePrint = () => {
     const previousTitle = document.title;
-    const customerPart = doc.metadata.clientName?.trim() || doc.metadata.title?.trim() || 'Woodwork-Bill';
+    const customerPart =
+      doc.metadata.clientName?.trim() ||
+      doc.metadata.siteManagerName?.trim() ||
+      doc.metadata.title?.trim() ||
+      'Woodwork-Bill';
     const billPart = doc.metadata.billNumber?.trim();
     document.title = billPart ? `${customerPart} - ${billPart}` : customerPart;
     window.print();
@@ -147,11 +146,17 @@ export default function App() {
   };
 
   const handleApplyGeneratedRows = (rows: BillRow[], mode: 'replace' | 'append') => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      rows: mode === 'replace' ? rows : [...prev.rows, ...rows],
-    }));
+    setDoc((prev) => {
+      const baseRows =
+        mode === 'replace'
+          ? rows
+          : [...prev.rows.filter((r) => !isEmptyBillRow(r)), ...rows];
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        rows: ensureMinimumRows(baseRows),
+      };
+    });
   };
 
   const handleCreateNewBlank = () => {
@@ -161,7 +166,7 @@ export default function App() {
   };
 
   const handleLoadBill = (bill: BillDocument) => {
-    setDoc(bill);
+    setDoc(normalizeLoadedBill(bill));
     setActiveTab('workspace');
   };
 
@@ -194,41 +199,48 @@ export default function App() {
       isLumpsum: preset.isLumpsum,
       lumpsumAmount: preset.defaultAmount,
     };
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      rows: [...prev.rows, row],
-    }));
+    setDoc((prev) => {
+      const firstEmptyIdx = prev.rows.findIndex((r) => isEmptyBillRow(r));
+      const nextRows = [...prev.rows];
+      if (firstEmptyIdx !== -1) {
+        nextRows[firstEmptyIdx] = row;
+      } else {
+        nextRows.push(row);
+      }
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        rows: ensureMinimumRows(nextRows),
+      };
+    });
     setActiveTab('workspace');
   };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <TopBar activeTab={activeTab} onTabChange={setActiveTab} onPrint={handlePrint} />
+      <TopBar activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <main className="print-reset flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <main className="print-reset flex-1 max-w-[1440px] w-full mx-auto px-2.5 sm:px-4 py-2 space-y-2">
         {(activeTab === 'workspace' || activeTab === 'preview') && (
-          <section className="no-print bg-white border border-slate-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
+          <section className="no-print bg-white border border-slate-200 rounded-md px-2 py-1 flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsGeneratorOpen(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap cursor-pointer"
               >
-                <Wand2 className="w-3.5 h-3.5" />
-                <span>Auto-Generate Sheet</span>
+                <Wand2 className="w-2.5 h-2.5" />
+                <span>Auto</span>
               </button>
 
-              <div className="h-5 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
-
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                <span>Unit:</span>
+              <label className="inline-flex items-center gap-1 text-[10px] text-slate-600">
+                <span>Unit</span>
                 <select
                   value={doc.unit}
                   onChange={(e) =>
                     setDoc((p) => ({ ...p, unit: e.target.value as MeasurementUnit }))
                   }
-                  className="px-2 py-1.5 border border-slate-300 rounded-md bg-white text-slate-900 font-medium focus:outline-none focus:border-blue-600"
+                  className="px-1 py-0.5 text-[10px] border border-slate-300 rounded bg-white text-slate-900 font-medium focus:outline-none focus:border-blue-600"
                 >
                   <option value={MeasurementUnit.MM}>mm</option>
                   <option value={MeasurementUnit.INCH}>inch</option>
@@ -237,41 +249,37 @@ export default function App() {
               </label>
 
               {doc.unit === MeasurementUnit.MM && (
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                  <span>Formula:</span>
-                  <select
-                    value={doc.formula}
-                    onChange={(e) =>
-                      setDoc((p) => ({ ...p, formula: e.target.value as SqftFormula }))
-                    }
-                    className="px-2 py-1.5 border border-slate-300 rounded-md bg-white text-slate-900 font-medium focus:outline-none focus:border-blue-600"
-                  >
-                    <option value={SqftFormula.CARPENTRY_300}>300mm = 1ft (Standard)</option>
-                    <option value={SqftFormula.EXACT_304}>304.8mm = 1ft (Exact)</option>
-                  </select>
-                </label>
+                <select
+                  aria-label="SQFT Formula"
+                  value={doc.formula}
+                  onChange={(e) =>
+                    setDoc((p) => ({ ...p, formula: e.target.value as SqftFormula }))
+                  }
+                  className="px-1 py-0.5 text-[10px] border border-slate-300 rounded bg-white text-slate-900 font-medium focus:outline-none focus:border-blue-600"
+                >
+                  <option value={SqftFormula.CARPENTRY_300}>300mm=1ft</option>
+                  <option value={SqftFormula.EXACT_304}>304.8mm=1ft</option>
+                </select>
               )}
 
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                <span>Round:</span>
-                <select
-                  value={doc.rounding}
-                  onChange={(e) =>
-                    setDoc((p) => ({ ...p, rounding: e.target.value as RoundingMode }))
-                  }
-                  className="px-2 py-1.5 border border-slate-300 rounded-md bg-white text-slate-900 font-medium focus:outline-none focus:border-blue-600"
-                >
-                  <option value={RoundingMode.FLOOR}>Ledger Floor</option>
-                  <option value={RoundingMode.NEAREST}>Nearest Rupee</option>
-                  <option value={RoundingMode.EXACT}>2 Decimals</option>
-                </select>
-              </label>
+              <select
+                aria-label="Rounding mode"
+                value={doc.rounding}
+                onChange={(e) =>
+                  setDoc((p) => ({ ...p, rounding: e.target.value as RoundingMode }))
+                }
+                className="px-1 py-0.5 text-[10px] border border-slate-300 rounded bg-white text-slate-900 font-medium focus:outline-none focus:border-blue-600"
+              >
+                <option value={RoundingMode.FLOOR}>Floor</option>
+                <option value={RoundingMode.NEAREST}>Nearest</option>
+                <option value={RoundingMode.EXACT}>0.00</option>
+              </select>
 
-              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded">
                 {(
                   [
-                    { id: SheetStyle.CLASSIC, label: 'Classic Grid' },
-                    { id: SheetStyle.STUDIO, label: 'Studio Quote' },
+                    { id: SheetStyle.CLASSIC, label: 'Classic' },
+                    { id: SheetStyle.STUDIO, label: 'Studio' },
                     { id: SheetStyle.COMPACT, label: 'Compact' },
                   ] as const
                 ).map((style) => (
@@ -279,7 +287,7 @@ export default function App() {
                     key={style.id}
                     type="button"
                     onClick={() => setDoc((p) => ({ ...p, sheetStyle: style.id }))}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`px-1.5 py-0.5 text-[10px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                       doc.sheetStyle === style.id
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -290,64 +298,12 @@ export default function App() {
                 ))}
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCreateNewBlank}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <FilePlus2 className="w-3.5 h-3.5" />
-                <span>New</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveBill}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-              >
-                {saveFeedback ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Save className="w-3.5 h-3.5" />}
-                <span>{saveFeedback ? 'Saved' : 'Save'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => exportBillToPng(doc, summary)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-900 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <ImageDown className="w-3.5 h-3.5" />
-                <span>Download PNG</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => exportBillToCsv(doc, summary)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsShareOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 border border-blue-200 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Share</span>
-              </button>
-            </div>
           </section>
         )}
 
         {activeTab === 'workspace' && (
           <div className="print-reset grid grid-cols-1 xl:grid-cols-[1.12fr_0.88fr] gap-6 items-start">
-            <div className="no-print space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-                <h1 className="text-base font-bold text-slate-900 font-display">
-                  Measurement & Rate Sheet
-                </h1>
-                <div className="text-xs text-slate-500 font-mono tabular-nums">
-                  {doc.rows.length} rows · {summary.totalSqft.toFixed(1)} sq.ft · Balance{' '}
-                  {formatCurrency(summary.balanceDue, doc.metadata.currencySymbol || '₹', doc.rounding)}
-                </div>
-              </div>
+            <div className="no-print space-y-2">
               <SpreadsheetEditor
                 doc={doc}
                 summary={summary}
@@ -385,37 +341,13 @@ export default function App() {
                   {doc.rows.length} items · Total {formatCurrency(summary.grandTotal, doc.metadata.currencySymbol || '₹', doc.rounding)} · Balance {formatCurrency(summary.balanceDue, doc.metadata.currencySymbol || '₹', doc.rounding)}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setActiveTab('workspace')}
-                  className="px-3 py-2 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
+                  className="px-2 py-0.5 text-[10px] font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded transition-colors cursor-pointer"
                 >
                   Back to Editor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => exportBillToPng(doc, summary)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-900 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
-                >
-                  <ImageDown className="w-4 h-4" />
-                  <span>Download PNG</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsShareOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 border border-blue-200 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4" />
-                  <span>Share</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Print / Save PDF</span>
                 </button>
               </div>
             </div>
@@ -455,6 +387,66 @@ export default function App() {
 
         <AdBanner />
       </main>
+
+      {(activeTab === 'workspace' || activeTab === 'preview') && (
+        <footer className="no-print sticky bottom-0 z-20 bg-white/95 backdrop-blur-xs border-t border-slate-200">
+          <div className="max-w-[1440px] mx-auto px-2.5 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-mono tabular-nums text-slate-700 font-medium">
+              Bal: {formatCurrency(summary.balanceDue, doc.metadata.currencySymbol || '₹', doc.rounding)}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={handleCreateNewBlank}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <FilePlus2 className="w-2.5 h-2.5" />
+                <span>New</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveBill}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {saveFeedback ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <Save className="w-2.5 h-2.5" />}
+                <span>{saveFeedback ? 'Saved' : 'Save'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => exportBillToPng(doc, summary)}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-slate-900 border border-slate-300 bg-white hover:bg-slate-50 rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <ImageDown className="w-2.5 h-2.5" />
+                <span>PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => exportBillToCsv(doc, summary)}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <FileSpreadsheet className="w-2.5 h-2.5" />
+                <span>CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsShareOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-blue-700 border border-blue-200 bg-blue-50 hover:bg-blue-100 rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Share2 className="w-2.5 h-2.5" />
+                <span>Share</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Printer className="w-2.5 h-2.5" />
+                <span>Print / PDF</span>
+              </button>
+            </div>
+          </div>
+        </footer>
+      )}
 
       <AutoGeneratorModal
         isOpen={isGeneratorOpen}

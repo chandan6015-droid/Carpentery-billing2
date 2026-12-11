@@ -1,6 +1,6 @@
 const config = {
   appId: 'com.billcraft.carpentry',
-  appName: 'BillCraft',
+  appName: 'Chandan Sharma Carpentry Billing',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

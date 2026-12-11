@@ -53,14 +53,16 @@ export const RateCatalogView: React.FC<RateCatalogViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onResetDefaults}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Defaults</span>
-          </button>
+          {presets.length > 0 && (
+            <button
+              type="button"
+              onClick={onResetDefaults}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Clear All</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={addPreset}
@@ -72,24 +74,42 @@ export const RateCatalogView: React.FC<RateCatalogViewProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setFilterCategory(cat)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              filterCategory === cat
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      {categories.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setFilterCategory(cat)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                filterCategory === cat
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+      {visible.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
+          <p className="text-sm font-medium text-slate-900">No saved rate items yet</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Add your own frequently used items and rates here for quick insertion into bills.
+          </p>
+          <button
+            type="button"
+            onClick={addPreset}
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add First Rate Item</span>
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -135,28 +155,20 @@ export const RateCatalogView: React.FC<RateCatalogViewProps> = ({
                   </button>
                 </td>
                 <td className="py-2 px-3">
-                  {preset.isLumpsum ? (
-                    <span className="block text-right text-slate-300 pr-2">—</span>
-                  ) : (
-                    <input
-                      type="text"
-                      value={preset.defaultWidth}
-                      onChange={(e) => updatePreset(preset.id, { defaultWidth: e.target.value })}
-                      className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-transparent hover:border-slate-200 focus:border-blue-600 rounded focus:outline-none"
-                    />
-                  )}
+                  <input
+                    type="text"
+                    value={preset.defaultWidth}
+                    onChange={(e) => updatePreset(preset.id, { defaultWidth: e.target.value })}
+                    className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-slate-300 bg-white focus:border-blue-600 rounded focus:outline-none"
+                  />
                 </td>
                 <td className="py-2 px-3">
-                  {preset.isLumpsum ? (
-                    <span className="block text-right text-slate-300 pr-2">—</span>
-                  ) : (
-                    <input
-                      type="text"
-                      value={preset.defaultHeight}
-                      onChange={(e) => updatePreset(preset.id, { defaultHeight: e.target.value })}
-                      className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-transparent hover:border-slate-200 focus:border-blue-600 rounded focus:outline-none"
-                    />
-                  )}
+                  <input
+                    type="text"
+                    value={preset.defaultHeight}
+                    onChange={(e) => updatePreset(preset.id, { defaultHeight: e.target.value })}
+                    className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-slate-300 bg-white focus:border-blue-600 rounded focus:outline-none"
+                  />
                 </td>
                 <td className="py-2 px-3">
                   {preset.isLumpsum ? (
@@ -199,6 +211,7 @@ export const RateCatalogView: React.FC<RateCatalogViewProps> = ({
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 };

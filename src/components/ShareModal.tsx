@@ -78,7 +78,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       ) {
         await navigator.share({
           title: doc.metadata.title || 'Interior Woodwork Bill',
-          text: `${doc.metadata.clientName ? doc.metadata.clientName + ' - ' : ''}Balance: ${summary.balanceDue}`,
+          text: `${doc.metadata.clientName || doc.metadata.siteManagerName ? (doc.metadata.clientName || doc.metadata.siteManagerName) + ' - ' : ''}Balance: ${summary.balanceDue}`,
           files: [file],
         });
         setShareStatus('Shared sheet image successfully.');

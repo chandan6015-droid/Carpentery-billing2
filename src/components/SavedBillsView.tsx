@@ -27,6 +27,8 @@ export const SavedBillsView: React.FC<SavedBillsViewProps> = ({
     if (!q) return true;
     return (
       b.metadata.title.toLowerCase().includes(q) ||
+      (b.metadata.siteManagerName || '').toLowerCase().includes(q) ||
+      (b.metadata.siteCarpenterName || '').toLowerCase().includes(q) ||
       b.metadata.clientName.toLowerCase().includes(q) ||
       b.metadata.billNumber.toLowerCase().includes(q) ||
       b.metadata.siteAddress.toLowerCase().includes(q)
@@ -50,7 +52,7 @@ export const SavedBillsView: React.FC<SavedBillsViewProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search client or bill no..."
+              placeholder="Search customer, manager, site..."
               className="pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-600 w-56"
             />
           </div>
@@ -73,7 +75,7 @@ export const SavedBillsView: React.FC<SavedBillsViewProps> = ({
           <p className="text-xs text-slate-500 mt-1">
             {savedBills.length === 0
               ? 'Save your current bill from the workspace toolbar to access it anytime.'
-              : 'Try searching a different client name or bill number.'}
+              : 'Try searching a different customer, site manager, or bill number.'}
           </p>
         </div>
       ) : (
@@ -81,7 +83,7 @@ export const SavedBillsView: React.FC<SavedBillsViewProps> = ({
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
-                <th className="py-3 px-4 text-left font-semibold">Bill / Client</th>
+                <th className="py-3 px-4 text-left font-semibold">Customer / Site Manager</th>
                 <th className="py-3 px-4 text-left font-semibold">Bill No & Date</th>
                 <th className="py-3 px-4 text-right font-semibold">Items</th>
                 <th className="py-3 px-4 text-right font-semibold">Total</th>
@@ -97,7 +99,7 @@ export const SavedBillsView: React.FC<SavedBillsViewProps> = ({
                   <tr key={bill.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900">
-                        {bill.metadata.clientName || bill.metadata.title || 'Untitled Bill'}
+                        {bill.metadata.clientName || bill.metadata.siteManagerName || bill.metadata.title || 'Untitled Bill'}
                         {isCurrent && (
                           <span className="ml-2 text-[11px] font-normal text-blue-700">
                             · Open
@@ -105,7 +107,9 @@ export const SavedBillsView: React.FC<SavedBillsViewProps> = ({
                         )}
                       </div>
                       <div className="text-slate-500 mt-0.5">
-                        {bill.metadata.siteAddress || bill.metadata.title}
+                        {[bill.metadata.siteManagerName, bill.metadata.siteAddress || bill.metadata.title]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </div>
                     </td>
                     <td className="py-3 px-4 font-mono tabular-nums text-slate-600">

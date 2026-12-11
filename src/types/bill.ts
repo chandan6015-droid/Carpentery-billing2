@@ -34,16 +34,23 @@ export interface BillRow {
   customSqft?: string; // Optional override if user types SQFT directly
 }
 
+export type AdvancePaymentMode = 'Cash' | 'Online';
+
 export interface AdvanceEntry {
   id: string;
   label: string;
   amount: number;
+  paymentMode?: AdvancePaymentMode;
+  date?: string;
 }
 
 export interface BillMetadata {
   title: string;
   billNumber: string;
   date: string;
+  siteManagerName: string;
+  siteManagerPhone: string;
+  siteCarpenterName: string;
   clientName: string;
   clientPhone: string;
   siteAddress: string;

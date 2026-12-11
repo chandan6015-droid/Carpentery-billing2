@@ -1,6 +1,6 @@
 import React from 'react';
 import { BillDocument, SheetStyle } from '../types/bill';
-import { BillSummary, formatCurrency, formatNumber } from '../utils/calculations';
+import { BillSummary, formatAdvanceEntryLabel, formatCurrency, formatNumber } from '../utils/calculations';
 
 interface BillSheetPreviewProps {
   doc: BillDocument;
@@ -12,40 +12,65 @@ export const BillSheetPreview: React.FC<BillSheetPreviewProps> = ({ doc, summary
   const isStudio = doc.sheetStyle === SheetStyle.STUDIO;
   const isCompact = doc.sheetStyle === SheetStyle.COMPACT;
 
-  const hasCustomerInfo = Boolean(
-    doc.metadata.clientName.trim() || (doc.metadata.clientPhone || '').trim()
+  const hasHeaderInfo = Boolean(
+    (doc.metadata.siteManagerName || '').trim() ||
+      (doc.metadata.siteManagerPhone || '').trim() ||
+      (doc.metadata.siteCarpenterName || '').trim() ||
+      doc.metadata.clientName.trim() ||
+      doc.metadata.siteAddress.trim()
   );
-  const showHeader = isStudio || doc.metadata.showHeaderBlock || hasCustomerInfo;
+  const showHeader = isStudio || doc.metadata.showHeaderBlock || hasHeaderInfo;
   const borderColor = isClassic ? 'border-slate-700' : 'border-slate-300';
   const cellPad = isCompact ? 'py-1 px-2 text-[11px]' : 'py-1.5 px-2.5 text-xs';
 
   return (
-    <div className="print-only-sheet bg-white border border-slate-200 rounded-lg p-5 sm:p-7 text-slate-950">
+    <div className="print-only-sheet bg-white border border-slate-200 rounded-lg p-4 sm:p-6 text-slate-950">
       {showHeader && (
-        <div className="print-sheet-header mb-4 pb-3 border-b border-slate-300 flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-base sm:text-lg font-bold text-slate-950 font-display">
-              {doc.metadata.contractorName || doc.metadata.title || 'Interior & Woodwork Bill'}
-            </h2>
-            {(doc.metadata.clientName || doc.metadata.clientPhone) && (
-              <p className="text-xs sm:text-sm text-slate-950 font-semibold">
-                {doc.metadata.clientName ? `Customer: ${doc.metadata.clientName}` : ''}
-                {doc.metadata.clientName && doc.metadata.clientPhone ? ' · ' : ''}
-                {doc.metadata.clientPhone ? `Mob: ${doc.metadata.clientPhone}` : ''}
-              </p>
-            )}
-            {doc.metadata.siteAddress && (
-              <p className="text-xs text-slate-700">Site: {doc.metadata.siteAddress}</p>
-            )}
-          </div>
-          <div className="text-right font-mono tabular-nums text-xs space-y-0.5">
-            {doc.metadata.billNumber && (
-              <div className="font-semibold text-slate-900">BILL NO: {doc.metadata.billNumber}</div>
-            )}
-            {doc.metadata.date && <div className="text-slate-700">DATE: {doc.metadata.date}</div>}
-            {doc.metadata.contractorPhone && (
-              <div className="text-slate-700">Ph: {doc.metadata.contractorPhone}</div>
-            )}
+        <div className="print-sheet-header mb-2 pb-1.5 border-b border-slate-300 space-y-1.5">
+          {doc.metadata.clientName && (
+            <div className="text-center pb-1 border-b border-slate-200">
+              <div className="text-[9px] font-medium uppercase tracking-wide text-slate-500 leading-none mb-0.5">
+                Customer Name
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-slate-950 font-display leading-tight">
+                {doc.metadata.clientName}
+              </h1>
+            </div>
+          )}
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              {(doc.metadata.contractorName || doc.metadata.title) && (
+                <h2 className="text-xs font-semibold text-slate-800 font-display">
+                  {doc.metadata.contractorName || doc.metadata.title}
+                </h2>
+              )}
+              {(doc.metadata.siteManagerName || doc.metadata.siteManagerPhone) && (
+                <p className="text-[11px] text-slate-950 font-semibold">
+                  {doc.metadata.siteManagerName ? `Site Manager: ${doc.metadata.siteManagerName}` : ''}
+                  {doc.metadata.siteManagerName && doc.metadata.siteManagerPhone ? ' · ' : ''}
+                  {doc.metadata.siteManagerPhone ? `Mob: ${doc.metadata.siteManagerPhone}` : ''}
+                </p>
+              )}
+              {doc.metadata.siteCarpenterName && (
+                <p className="text-[11px] text-slate-900 font-medium">
+                  Site Carpenter: {doc.metadata.siteCarpenterName}
+                </p>
+              )}
+              {doc.metadata.siteAddress && (
+                <p className="text-[10px] text-slate-700">
+                  Site Area: {doc.metadata.siteAddress}
+                </p>
+              )}
+            </div>
+            <div className="text-right font-mono tabular-nums text-[10px] space-y-0.5">
+              {doc.metadata.billNumber && (
+                <div className="font-semibold text-slate-900">BILL NO: {doc.metadata.billNumber}</div>
+              )}
+              {doc.metadata.date && <div className="text-slate-700">DATE: {doc.metadata.date}</div>}
+              {doc.metadata.contractorPhone && (
+                <div className="text-slate-700">Ph: {doc.metadata.contractorPhone}</div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -80,19 +105,19 @@ export const BillSheetPreview: React.FC<BillSheetPreviewProps> = ({ doc, summary
                     {cr.row.particulars}
                   </td>
                   <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums`}>
-                    {cr.row.isLumpsum ? '' : cr.row.width}
+                    {cr.row.width}
                   </td>
                   <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums`}>
-                    {cr.row.isLumpsum ? '' : cr.row.height}
+                    {cr.row.height}
                   </td>
                   <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums`}>
-                    {cr.row.isLumpsum ? '' : cr.sqftDisplay}
+                    {cr.sqftDisplay}
                   </td>
                   <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums`}>
-                    {cr.row.isLumpsum ? '' : cr.row.quantity}
+                    {cr.row.quantity}
                   </td>
                   <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums`}>
-                    {cr.row.isLumpsum ? '' : cr.row.rate}
+                    {cr.row.rate}
                   </td>
                   <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums`}>
                     {cr.row.isLumpsum
@@ -103,6 +128,24 @@ export const BillSheetPreview: React.FC<BillSheetPreviewProps> = ({ doc, summary
                         ? formatCurrency(cr.amount, doc.metadata.currencySymbol, doc.rounding)
                         : ''}
                   </td>
+                </tr>
+              );
+            })}
+
+            {Array.from({ length: Math.max(0, 5 - summary.computedRows.length) }).map((_, padIdx) => {
+              const rowNumber = summary.computedRows.length + padIdx + 1;
+              return (
+                <tr key={`pad_${rowNumber}`}>
+                  <td className={`border ${borderColor} ${cellPad} text-center font-mono tabular-nums`}>
+                    {doc.metadata.showSerialNumbers ? String(rowNumber) : ''}
+                  </td>
+                  <td className={`border ${borderColor} ${cellPad} h-6`} />
+                  <td className={`border ${borderColor} ${cellPad}`} />
+                  <td className={`border ${borderColor} ${cellPad}`} />
+                  <td className={`border ${borderColor} ${cellPad}`} />
+                  <td className={`border ${borderColor} ${cellPad}`} />
+                  <td className={`border ${borderColor} ${cellPad}`} />
+                  <td className={`border ${borderColor} ${cellPad}`} />
                 </tr>
               );
             })}
@@ -154,19 +197,25 @@ export const BillSheetPreview: React.FC<BillSheetPreviewProps> = ({ doc, summary
 
             {summary.totalAdvance > 0 && (
               <>
-                <tr>
-                  <td className={`border ${borderColor} ${cellPad}`} />
-                  <td className={`border ${borderColor} ${cellPad}`}>{summary.advanceLabel}</td>
-                  <td className={`border ${borderColor} ${cellPad}`} />
-                  <td className={`border ${borderColor} ${cellPad}`} />
-                  <td className={`border ${borderColor} ${cellPad}`} />
-                  <td className={`border ${borderColor} ${cellPad}`} />
-                  <td className={`border ${borderColor} ${cellPad}`} />
-                  <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums font-bold`}>
-                    -{doc.metadata.currencySymbol}
-                    {formatNumber(summary.totalAdvance, doc.rounding)}
-                  </td>
-                </tr>
+                {doc.advances
+                  .filter((a) => Number.isFinite(a.amount) && a.amount > 0)
+                  .map((adv) => (
+                    <tr key={adv.id}>
+                      <td className={`border ${borderColor} ${cellPad}`} />
+                      <td className={`border ${borderColor} ${cellPad}`}>
+                        {formatAdvanceEntryLabel(adv)}
+                      </td>
+                      <td className={`border ${borderColor} ${cellPad}`} />
+                      <td className={`border ${borderColor} ${cellPad}`} />
+                      <td className={`border ${borderColor} ${cellPad}`} />
+                      <td className={`border ${borderColor} ${cellPad}`} />
+                      <td className={`border ${borderColor} ${cellPad}`} />
+                      <td className={`border ${borderColor} ${cellPad} text-right font-mono tabular-nums font-bold`}>
+                        -{doc.metadata.currencySymbol}
+                        {formatNumber(adv.amount, doc.rounding)}
+                      </td>
+                    </tr>
+                  ))}
                 <tr>
                   <td className={`border ${borderColor} ${cellPad}`} />
                   <td className={`border ${borderColor} ${cellPad} font-semibold`}>

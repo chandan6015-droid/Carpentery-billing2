@@ -69,18 +69,6 @@ export function computeRow(
   formula: SqftFormula,
   rounding: RoundingMode
 ): ComputedRow {
-  if (row.isLumpsum) {
-    const rawAmt = parseFloat(row.lumpsumAmount);
-    const amount = Number.isFinite(rawAmt) && rawAmt > 0 ? applyRounding(rawAmt, rounding) : 0;
-    return {
-      row,
-      sqftRaw: 0,
-      sqftDisplay: '',
-      amount,
-      amountDisplay: amount > 0 ? formatNumber(amount, rounding) : '',
-    };
-  }
-
   const w = parseFloat(row.width);
   const h = parseFloat(row.height);
   const qty = parseFloat(row.quantity || '1');
@@ -99,18 +87,41 @@ export function computeRow(
     sqftRaw = calculateSqft(w, h, unit, formula);
   }
 
-  const rawAmount = sqftRaw * validQty * validRate;
-  const amount = sqftRaw > 0 && validRate > 0 ? applyRounding(rawAmount, rounding) : 0;
-
   const sqftRounded =
     rounding === RoundingMode.EXACT
       ? Math.round(sqftRaw * 100) / 100
       : Math.round(sqftRaw);
+  const sqftDisplay =
+    sqftRaw > 0
+      ? rounding === RoundingMode.EXACT
+        ? sqftRounded.toFixed(2)
+        : String(sqftRounded)
+      : '';
+
+  if (row.isLumpsum) {
+    const rawAmt = parseFloat(row.lumpsumAmount);
+    const amount =
+      Number.isFinite(rawAmt) && rawAmt > 0
+        ? applyRounding(rawAmt, rounding)
+        : row.lumpsumAmount.trim() === '' && validRate > 0
+          ? applyRounding(validQty * validRate, rounding)
+          : 0;
+    return {
+      row,
+      sqftRaw,
+      sqftDisplay,
+      amount,
+      amountDisplay: amount > 0 ? formatNumber(amount, rounding) : '',
+    };
+  }
+
+  const rawAmount = sqftRaw * validQty * validRate;
+  const amount = sqftRaw > 0 && validRate > 0 ? applyRounding(rawAmount, rounding) : 0;
 
   return {
     row,
     sqftRaw,
-    sqftDisplay: sqftRaw > 0 ? (rounding === RoundingMode.EXACT ? sqftRounded.toFixed(2) : String(sqftRounded)) : '',
+    sqftDisplay,
     amount,
     amountDisplay: amount > 0 ? formatNumber(amount, rounding) : '',
   };
@@ -131,15 +142,24 @@ export function formatCurrency(val: number, symbol: string, rounding: RoundingMo
   return symbol ? `${symbol}${formatted}` : formatted;
 }
 
+export function formatAdvanceEntryLabel(adv: AdvanceEntry): string {
+  const base = adv.label.trim() || `advance ${formatShortK(adv.amount)}`;
+  const meta = [adv.paymentMode, adv.date].filter(Boolean).join(' · ');
+  return meta ? `${base} (${meta})` : base;
+}
+
 export function buildAdvanceSummaryLabel(advances: AdvanceEntry[]): string {
   const valid = advances.filter((a) => a.amount > 0);
   if (valid.length === 0) return '';
   if (valid.length === 1) {
-    return valid[0].label || `advance ${formatShortK(valid[0].amount)}`;
+    return formatAdvanceEntryLabel(valid[0]);
   }
-  const parts = valid.map((a) => formatShortK(a.amount));
+  const parts = valid.map((a) => {
+    const meta = [a.paymentMode, a.date].filter(Boolean).join(' ');
+    return meta ? `${formatShortK(a.amount)} ${meta}` : formatShortK(a.amount);
+  });
   const sum = valid.reduce((acc, a) => acc + a.amount, 0);
-  return `advance ${parts.join('+')}=${formatShortK(sum)}`;
+  return `advance ${parts.join(' + ')} = ${formatShortK(sum)}`;
 }
 
 function formatShortK(num: number): string {
@@ -333,11 +353,11 @@ export function exportBillToCsv(doc: BillDocument, summary: BillSummary): void {
     const rowValues = [
       sl,
       escapeCsv(cr.row.particulars),
-      cr.row.isLumpsum ? '' : cr.row.width,
-      cr.row.isLumpsum ? '' : cr.row.height,
-      cr.row.isLumpsum ? '' : cr.sqftDisplay,
-      cr.row.isLumpsum ? '' : cr.row.quantity,
-      cr.row.isLumpsum ? '' : cr.row.rate,
+      cr.row.width,
+      cr.row.height,
+      cr.sqftDisplay,
+      cr.row.quantity,
+      cr.row.rate,
       cr.amountDisplay,
     ];
     csvRows.push(rowValues.join(','));
@@ -348,8 +368,11 @@ export function exportBillToCsv(doc: BillDocument, summary: BillSummary): void {
     csvRows.push(['', `GST (${doc.gstPercent}%)`, '', '', '', '', '', formatNumber(summary.gstAmount, doc.rounding)].join(','));
     csvRows.push(['', 'GRAND TOTAL', '', '', '', '', '', formatNumber(summary.grandTotal, doc.rounding)].join(','));
   }
-  if (summary.totalAdvance > 0) {
-    csvRows.push(['', escapeCsv(summary.advanceLabel), '', '', '', '', '', `-${formatNumber(summary.totalAdvance, doc.rounding)}`].join(','));
+  const validAdvances = doc.advances.filter((a) => Number.isFinite(a.amount) && a.amount > 0);
+  if (validAdvances.length > 0) {
+    for (const adv of validAdvances) {
+      csvRows.push(['', escapeCsv(formatAdvanceEntryLabel(adv)), '', '', '', '', '', `-${formatNumber(adv.amount, doc.rounding)}`].join(','));
+    }
     csvRows.push(['', 'BALANCE DUE', '', '', '', '', '', formatNumber(summary.balanceDue, doc.rounding)].join(','));
   }
 
@@ -390,20 +413,48 @@ export function renderBillCanvas(doc: BillDocument, summary: BillSummary): HTMLC
   const pageWidth = 860;
   const padding = 28;
   const rowHeight = 28;
-  const hasCustomerInfo = Boolean(
-    doc.metadata.clientName.trim() || (doc.metadata.clientPhone || '').trim()
+  const hasHeaderInfo = Boolean(
+    (doc.metadata.siteManagerName || '').trim() ||
+      (doc.metadata.siteManagerPhone || '').trim() ||
+      (doc.metadata.siteCarpenterName || '').trim() ||
+      doc.metadata.clientName.trim() ||
+      doc.metadata.siteAddress.trim()
   );
   const showHeader =
-    doc.sheetStyle === 'studio' || doc.metadata.showHeaderBlock || hasCustomerInfo;
-  const headerBlockHeight = showHeader ? 92 : 0;
+    doc.sheetStyle === 'studio' || doc.metadata.showHeaderBlock || hasHeaderInfo;
+  const subtitle = doc.metadata.contractorName || doc.metadata.title;
+  const managerLine = [
+    doc.metadata.siteManagerName ? `Site Manager: ${doc.metadata.siteManagerName}` : '',
+    doc.metadata.siteManagerPhone ? `Mob: ${doc.metadata.siteManagerPhone}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
+  let headerBlockHeight = 0;
+  if (showHeader) {
+    const bannerH = doc.metadata.clientName ? 48 : 0;
+    const leftLines =
+      (subtitle ? 1 : 0) +
+      (managerLine ? 1 : 0) +
+      (doc.metadata.siteCarpenterName ? 1 : 0) +
+      (doc.metadata.siteAddress ? 1 : 0);
+    const rightLines =
+      (doc.metadata.billNumber ? 1 : 0) +
+      (doc.metadata.date ? 1 : 0) +
+      (doc.metadata.contractorPhone ? 1 : 0);
+    const detailsRows = Math.max(1, leftLines, rightLines);
+    headerBlockHeight = bannerH + detailsRows * 19 + 14;
+  }
+
+  const validAdvances = doc.advances.filter((a) => Number.isFinite(a.amount) && a.amount > 0);
+  const paddedItemRowsCount = Math.max(0, 5 - summary.computedRows.length);
   const extraFooterRows =
     1 + // Total row
     (doc.gstPercent > 0 ? 2 : 0) +
-    (summary.totalAdvance > 0 ? 2 : 0) +
+    (validAdvances.length > 0 ? validAdvances.length + 1 : 0) +
     2; // Bottom empty ledger rows for classic look
 
-  const tableRowsCount = 1 + summary.computedRows.length + extraFooterRows;
+  const tableRowsCount = 1 + summary.computedRows.length + paddedItemRowsCount + extraFooterRows;
   const canvasHeight = padding * 2 + headerBlockHeight + tableRowsCount * rowHeight + 16;
 
   const canvas = document.createElement('canvas');
@@ -422,41 +473,72 @@ export function renderBillCanvas(doc: BillDocument, summary: BillSummary): HTMLC
 
   // Optional header block
   if (showHeader) {
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    let detailsTopY = y + 18;
+
+    if (doc.metadata.clientName) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10px "Public Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CUSTOMER NAME', pageWidth / 2, y + 10);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(doc.metadata.clientName.toUpperCase(), pageWidth / 2, y + 36, pageWidth - padding * 2);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padding, y + 45);
+      ctx.lineTo(pageWidth - padding, y + 45);
+      ctx.stroke();
+
+      detailsTopY = y + 64;
+    }
+
     ctx.textAlign = 'left';
-    ctx.fillText(doc.metadata.contractorName || doc.metadata.title || 'Interior & Woodwork Estimate', padding, y + 18);
+    let lineY = detailsTopY;
+
+    if (subtitle) {
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(subtitle, padding, lineY);
+      lineY += 18;
+    }
 
     ctx.fillStyle = '#0f172a';
     ctx.font = '500 12px "Public Sans", sans-serif';
-    const customerLine = [
-      doc.metadata.clientName ? `Customer: ${doc.metadata.clientName}` : '',
-      doc.metadata.clientPhone ? `Mob: ${doc.metadata.clientPhone}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    if (customerLine) {
-      ctx.fillText(customerLine, padding, y + 40);
+    if (managerLine) {
+      ctx.fillText(managerLine, padding, lineY);
+      lineY += 18;
+    }
+
+    if (doc.metadata.siteCarpenterName) {
+      ctx.fillText(`Site Carpenter: ${doc.metadata.siteCarpenterName}`, padding, lineY);
+      lineY += 18;
     }
 
     ctx.fillStyle = '#475569';
     ctx.font = '400 12px "Public Sans", sans-serif';
     if (doc.metadata.siteAddress) {
-      ctx.fillText(`Site: ${doc.metadata.siteAddress}`, padding, y + 58);
+      ctx.fillText(`Site Area: ${doc.metadata.siteAddress}`, padding, lineY);
     }
 
     ctx.textAlign = 'right';
+    let rightY = detailsTopY;
     ctx.fillStyle = '#0f172a';
     ctx.font = '600 12px "IBM Plex Mono", monospace';
     if (doc.metadata.billNumber) {
-      ctx.fillText(`BILL NO: ${doc.metadata.billNumber}`, pageWidth - padding, y + 18);
+      ctx.fillText(`BILL NO: ${doc.metadata.billNumber}`, pageWidth - padding, rightY);
+      rightY += 18;
     }
     ctx.fillStyle = '#475569';
     if (doc.metadata.date) {
-      ctx.fillText(`DATE: ${doc.metadata.date}`, pageWidth - padding, y + 38);
+      ctx.fillText(`DATE: ${doc.metadata.date}`, pageWidth - padding, rightY);
+      rightY += 18;
     }
     if (doc.metadata.contractorPhone) {
-      ctx.fillText(`Ph: ${doc.metadata.contractorPhone}`, pageWidth - padding, y + 56);
+      ctx.fillText(`Ph: ${doc.metadata.contractorPhone}`, pageWidth - padding, rightY);
     }
 
     y += headerBlockHeight;
@@ -545,17 +627,25 @@ export function renderBillCanvas(doc: BillDocument, summary: BillSummary): HTMLC
       [
         sl,
         cr.row.particulars,
-        cr.row.isLumpsum ? '' : cr.row.width,
-        cr.row.isLumpsum ? '' : cr.row.height,
-        cr.row.isLumpsum ? '' : cr.sqftDisplay,
-        cr.row.isLumpsum ? '' : cr.row.quantity,
-        cr.row.isLumpsum ? '' : cr.row.rate,
+        cr.row.width,
+        cr.row.height,
+        cr.sqftDisplay,
+        cr.row.quantity,
+        cr.row.rate,
         cr.amountDisplay,
       ],
       y
     );
     y += rowHeight;
   });
+
+  for (let p = 0; p < paddedItemRowsCount; p++) {
+    const sl = doc.metadata.showSerialNumbers
+      ? String(summary.computedRows.length + p + 1)
+      : '';
+    drawRow([sl, '', '', '', '', '', '', ''], y);
+    y += rowHeight;
+  }
 
   // Subtotal / Total row
   drawRow(
@@ -588,15 +678,17 @@ export function renderBillCanvas(doc: BillDocument, summary: BillSummary): HTMLC
     y += rowHeight;
   }
 
-  if (summary.totalAdvance > 0) {
+  if (validAdvances.length > 0) {
+    for (const adv of validAdvances) {
+      drawRow(
+        ['', formatAdvanceEntryLabel(adv), '', '', '', '', '', `-${formatNumber(adv.amount, doc.rounding)}`],
+        y,
+        { isBoldTotal: true }
+      );
+      y += rowHeight;
+    }
     drawRow(
-      ['', summary.advanceLabel, '', '', '', '', '', `-${formatNumber(summary.totalAdvance, doc.rounding)}`],
-      y,
-      { isBoldTotal: true }
-    );
-    y += rowHeight;
-    drawRow(
-      ['', '', '', '', '', '', '', formatNumber(summary.balanceDue, doc.rounding)],
+      ['', doc.sheetStyle === 'studio' ? 'BALANCE DUE' : '', '', '', '', '', '', formatNumber(summary.balanceDue, doc.rounding)],
       y,
       { isBoldTotal: true }
     );
@@ -636,10 +728,20 @@ export async function renderBillPngFile(
 export function formatBillShareText(doc: BillDocument, summary: BillSummary): string {
   const cur = doc.metadata.currencySymbol || '₹';
   const lines: string[] = [];
-  lines.push(`*${doc.metadata.title || 'Interior Woodwork Bill'}*`);
-  if (doc.metadata.clientName) lines.push(`Customer: ${doc.metadata.clientName}`);
-  if (doc.metadata.clientPhone) lines.push(`Mobile: ${doc.metadata.clientPhone}`);
-  if (doc.metadata.siteAddress) lines.push(`Site: ${doc.metadata.siteAddress}`);
+  if (doc.metadata.clientName) lines.push(`*Customer Name: ${doc.metadata.clientName}*`);
+  if (doc.metadata.title) lines.push(doc.metadata.title);
+  if (doc.metadata.siteManagerName || doc.metadata.siteManagerPhone) {
+    lines.push(
+      [
+        doc.metadata.siteManagerName ? `Site Manager: ${doc.metadata.siteManagerName}` : '',
+        doc.metadata.siteManagerPhone ? `Mob: ${doc.metadata.siteManagerPhone}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    );
+  }
+  if (doc.metadata.siteCarpenterName) lines.push(`Site Carpenter: ${doc.metadata.siteCarpenterName}`);
+  if (doc.metadata.siteAddress) lines.push(`Site Area: ${doc.metadata.siteAddress}`);
   if (doc.metadata.billNumber || doc.metadata.date) {
     lines.push([doc.metadata.billNumber, doc.metadata.date].filter(Boolean).join(' · '));
   }
@@ -661,8 +763,11 @@ export function formatBillShareText(doc: BillDocument, summary: BillSummary): st
   lines.push('');
   lines.push(`Total Area: ${summary.totalSqft.toFixed(1)} sq.ft`);
   lines.push(`Bill Total: ${formatCurrency(summary.grandTotal, cur, doc.rounding)}`);
-  if (summary.totalAdvance > 0) {
-    lines.push(`${summary.advanceLabel}: -${formatCurrency(summary.totalAdvance, cur, doc.rounding)}`);
+  const validAdvances = doc.advances.filter((a) => Number.isFinite(a.amount) && a.amount > 0);
+  if (validAdvances.length > 0) {
+    for (const adv of validAdvances) {
+      lines.push(`${formatAdvanceEntryLabel(adv)}: -${formatCurrency(adv.amount, cur, doc.rounding)}`);
+    }
     lines.push(`*Balance Due: ${formatCurrency(summary.balanceDue, cur, doc.rounding)}*`);
   }
 
