@@ -13,16 +13,6 @@ interface AutoGeneratorModalProps {
   rounding: RoundingMode;
 }
 
-const SAMPLE_BULK_TEXT = `kbr wr study table 715 x 900 rate 90
-kbr wr 2013 x 2060 90
-kbr loft 2400 x 1200 60
-tv unit 1850 x 480 90
-tv panelling 945 x 1850 60
-crockery unit 800 x 2100 90
-pooja unit 1400 x 2100 90
-bed 2500
-cleaning 2000`;
-
 export const AutoGeneratorModal: React.FC<AutoGeneratorModalProps> = ({
   isOpen,
   onClose,
@@ -33,7 +23,7 @@ export const AutoGeneratorModal: React.FC<AutoGeneratorModalProps> = ({
 }) => {
   const [mode, setMode] = useState<'packages' | 'bulk'>('packages');
   const [insertAction, setInsertAction] = useState<'replace' | 'append'>('replace');
-  const [bulkText, setBulkText] = useState(SAMPLE_BULK_TEXT);
+  const [bulkText, setBulkText] = useState('');
   const [defaultRate, setDefaultRate] = useState('90');
 
   const parsedPreview = useMemo(() => {

@@ -2,5 +2,7 @@
   "name": "BillCraft — Automatic Interior & Carpentry Billing Sheet",
   "description": "Automatic carpentry and interior measurement billing sheet generator with instant SQFT calculation, bulk text parser, printable A4 PDF, and PNG export.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

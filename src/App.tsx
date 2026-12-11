@@ -54,6 +54,14 @@ function loadFromStorage<T>(key: string, fallback: () => T): T {
 }
 
 function normalizeLoadedBill(doc: BillDocument): BillDocument {
+  if (
+    doc.metadata &&
+    doc.metadata.clientName === 'Sharma Residence' &&
+    doc.metadata.billNumber === 'INV-2026-01' &&
+    doc.rows.length === 31
+  ) {
+    return createBlankBillDocument();
+  }
   if (doc.metadata && doc.metadata.clientPhone === undefined) {
     return {
       ...doc,

@@ -32,44 +32,6 @@ export const DEFAULT_RATE_PRESETS: RatePreset[] = [
 
 export const ROOM_PACKAGES: RoomPackage[] = [
   {
-    id: 'pkg_reference',
-    name: 'Reference Sample Sheet',
-    subtitle: '31-row complete interior woodwork bill matching your reference layout',
-    items: [
-      { particulars: 'kbr wr study table', width: '715', height: '900', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: '', width: '900', height: '750', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'kbr wr', width: '2013', height: '2060', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'kbr dressar', width: '1700', height: '600', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: '', width: '3610', height: '750', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'kbr loft', width: '2400', height: '1200', quantity: '1', rate: '60', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'millwork', width: '', height: '', quantity: '', rate: '', isLumpsum: true, lumpsumAmount: '500' },
-      { particulars: 'bed', width: '', height: '', quantity: '', rate: '', isLumpsum: true, lumpsumAmount: '2500' },
-      { particulars: 'tv unit', width: '1850', height: '480.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: '', width: '400', height: '2660.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'tv pnalling', width: '945', height: '1850.00', quantity: '1', rate: '60', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: '', width: '3460', height: '280.00', quantity: '1', rate: '60', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'crockry unit', width: '800', height: '2100.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'crockry wall unit', width: '1230', height: '660.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'crockry bash', width: '1230', height: '840.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'gate partition shoe rack', width: '', height: '', quantity: '', rate: '', isLumpsum: true, lumpsumAmount: '1000' },
-      { particulars: 'pooja', width: '1400', height: '4200.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'pooja panalling', width: '1935', height: '1400.00', quantity: '1', rate: '60', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'bash kachan', width: '2160', height: '700.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: '', width: '1660', height: '700.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'wall unit', width: '2160', height: '627.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'kitchen loft', width: '4600', height: '828.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'mbr wr', width: '2674', height: '2045.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'mbr loft', width: '3275', height: '770.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'mbr wr', width: '970', height: '2818.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'mbr sitter', width: '945', height: '500.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'mbr vinity', width: '500', height: '450.00', quantity: '1', rate: '90', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'pooja gate', width: '900', height: '2050.00', quantity: '1', rate: '60', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'pooja gate panalling', width: '5000', height: '200.00', quantity: '1', rate: '150', isLumpsum: false, lumpsumAmount: '' },
-      { particulars: 'mbr bed', width: '', height: '', quantity: '', rate: '', isLumpsum: true, lumpsumAmount: '2500' },
-      { particulars: 'cleaning', width: '', height: '', quantity: '', rate: '', isLumpsum: true, lumpsumAmount: '2000' },
-    ],
-  },
-  {
     id: 'pkg_2bhk',
     name: '2 BHK Standard Woodwork',
     subtitle: 'Master bedroom, kids room, TV unit, modular kitchen & shoe rack',
@@ -125,35 +87,7 @@ export function instantiateRows(items: Omit<BillRow, 'id'>[]): BillRow[] {
 }
 
 export function createInitialBillDocument(): BillDocument {
-  return {
-    id: `bill_${Date.now().toString(36)}`,
-    updatedAt: new Date().toISOString(),
-    unit: MeasurementUnit.MM,
-    formula: SqftFormula.CARPENTRY_300,
-    rounding: RoundingMode.FLOOR,
-    sheetStyle: SheetStyle.CLASSIC,
-    metadata: {
-      title: 'Interior Woodwork Bill',
-      billNumber: 'INV-2026-01',
-      date: new Date().toISOString().slice(0, 10),
-      clientName: 'Sharma Residence',
-      clientPhone: '+91 98111 22334',
-      siteAddress: 'Flat 402, Green Valley Towers',
-      contractorName: 'Vishwakarma Interior & Carpentry',
-      contractorPhone: '+91 98765 43210',
-      notes: 'All measurements in mm (300mm = 1 ft carpentry standard).',
-      showSerialNumbers: false,
-      showHeaderBlock: true,
-      currencySymbol: '',
-      qtyColumnLabel: 'quality',
-    },
-    rows: instantiateRows(ROOM_PACKAGES[0].items),
-    advances: [
-      { id: 'adv_1', label: 'Advance 1', amount: 10000 },
-      { id: 'adv_2', label: 'Advance 2', amount: 15000 },
-    ],
-    gstPercent: 0,
-  };
+  return createBlankBillDocument();
 }
 
 export function createBlankBillDocument(): BillDocument {
@@ -165,13 +99,13 @@ export function createBlankBillDocument(): BillDocument {
     rounding: RoundingMode.FLOOR,
     sheetStyle: SheetStyle.CLASSIC,
     metadata: {
-      title: 'New Woodwork Estimate',
+      title: 'Interior Woodwork Bill',
       billNumber: `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 90 + 10))}`,
       date: new Date().toISOString().slice(0, 10),
       clientName: '',
       clientPhone: '',
       siteAddress: '',
-      contractorName: 'Vishwakarma Interior & Carpentry',
+      contractorName: '',
       contractorPhone: '',
       notes: '',
       showSerialNumbers: true,
