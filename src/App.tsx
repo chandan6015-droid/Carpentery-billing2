@@ -38,6 +38,7 @@ import { AutoGeneratorModal } from './components/AutoGeneratorModal';
 import { ShareModal } from './components/ShareModal';
 import { SavedBillsView } from './components/SavedBillsView';
 import { RateCatalogView } from './components/RateCatalogView';
+import { AdBanner } from './components/AdBanner';
 
 const STORAGE_ACTIVE_KEY = 'billcraft_active_doc_v1';
 const STORAGE_SAVED_KEY = 'billcraft_saved_docs_v1';
@@ -451,6 +452,8 @@ export default function App() {
             <BillSheetPreview doc={doc} summary={summary} />
           </div>
         )}
+
+        <AdBanner />
       </main>
 
       <AutoGeneratorModal
